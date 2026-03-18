@@ -1,0 +1,504 @@
+import React, { useState } from 'react';
+import { 
+  LayoutDashboard, ShieldAlert, Users, TrendingUp, TrendingDown, 
+  AlertTriangle, CheckCircle, BarChart3, Filter, ChevronDown, Download,
+  Activity, Target, HeartHandshake, Zap, ListChecks, ArrowRight,
+  Brain, MessageSquare, Database, Clock, Briefcase
+} from 'lucide-react';
+
+// --- ENHANCED MOCK DATA (MY/SG MNC CONTEXT + PREDICTIVE SPECS) ---
+const dashboardData = {
+  executive: {
+    engagementIndex: 72, target: 75, engTrend: 3.2,
+    enps: 24, enpsTarget: 30, enpsTrend: -1.5,
+    participationRate: 81, partTarget: 80, partTrend: 5.1,
+    attritionRiskValue: "MYR 2.4M", attrTrend: 12.4,
+    absenteeismCost: "MYR 850K", absTrend: -2.1,
+    safetyCultureIndex: 85, safetyTrend: 4.5,
+    inclusionIndex: 78, incTrend: 1.2,
+    discretionaryEffort: 64, effortTrend: -0.5
+  },
+  segments: [
+    { name: "Manufacturing (Johor)", n: 450, engagement: 62, psychosocialRisk: "High", enps: 12, flightRisk: 28 },
+    { name: "Corporate Hub (KL)", n: 320, engagement: 78, psychosocialRisk: "Low", enps: 35, flightRisk: 8 },
+    { name: "Tech Ops (Cyberjaya)", n: 150, engagement: 74, psychosocialRisk: "Medium", enps: 28, flightRisk: 14 },
+    { name: "Logistics (Penang)", n: 85, engagement: 58, psychosocialRisk: "Critical", enps: -5, flightRisk: 35 },
+    { name: "SG Branch (Singapore)", n: 4, engagement: null, psychosocialRisk: null, enps: null, flightRisk: null } // Suppressed
+  ],
+  diagnostics: {
+    drivers: [
+      { name: "Leadership Trust", score: 62, importance: 0.85, category: "opportunity" },
+      { name: "Work-Life Harmony", score: 58, importance: 0.90, category: "opportunity" },
+      { name: "Role Clarity", score: 82, importance: 0.75, category: "strength" },
+      { name: "Peer Collaboration", score: 78, importance: 0.60, category: "strength" },
+      { name: "Office Amenities", score: 45, importance: 0.20, category: "monitor" },
+      { name: "Safety Protocols", score: 85, importance: 0.88, category: "strength" },
+      { name: "Career Growth", score: 55, importance: 0.78, category: "opportunity" }
+    ]
+  },
+  nlpThemes: [
+    { theme: "Night Shift Allowances", volume: 342, sentiment: "Negative", score: 22, quote: "The recent changes to the rotating shift allowance at the Penang site by [REDACTED NAME] make it hard to cover basic transport..." },
+    { theme: "Safety Protocols", volume: 285, sentiment: "Positive", score: 88, quote: "I feel much safer since the new PPE guidelines were rolled out in Johor. My manager always checks on near-misses." },
+    { theme: "Career Progression", volume: 198, sentiment: "Mixed", score: 45, quote: "We get good training, but climbing the ladder here in the KL office seems blocked unless you are close to [REDACTED ROLE]." }
+  ],
+  iso45003: {
+    burnoutIndex: 65, workload: 42, socialSupport: 75, roleClarity: 82, fatigue: 55, safetyVoice: 60,
+    hotspots: [
+      { issue: "Unrealistic Timeframes", segment: "Logistics (Penang)", impact: "High" },
+      { issue: "Lack of Peer Support", segment: "Manufacturing (Johor)", impact: "Medium" }
+    ]
+  },
+  architecture: [
+    { metric: "Engagement Index", nature: "Descriptive", formula: "Mean(Pride, Advocacy, Intent to Stay) * 100", audience: "Board, EXCO, HR", confidence: "Verified" },
+    { metric: "Driver Impact Matrix", nature: "Diagnostic", formula: "Advanced Regression (Relative Contribution)", audience: "HRBP, Ops", confidence: "Verified" },
+    { metric: "Predictive Turnover Risk", nature: "Predictive", formula: "AI Model (Engagement + Tenure + Comp Ratio)", audience: "HRBP, Site Leads", confidence: "Algorithm Concept" },
+    { metric: "Burnout Risk Index", nature: "Diagnostic", formula: "Weighted(Workload 40%, Support 30%, Clarity 30%)", audience: "EHS, HR", confidence: "Verified" },
+    { metric: "Action ROI Saver", nature: "Prescriptive", formula: "(Delta Attrition * Base) * Cost-per-Hire", audience: "CFO, EXCO", confidence: "Recommended Proxy" }
+  ]
+};
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('executive');
+  const [role, setRole] = useState('Executive (CHRO)');
+  const [shift, setShift] = useState('All Shifts');
+
+  // --- REUSABLE UI COMPONENTS ---
+  const MetricCard = ({ title, value, target, trend, icon: Icon, isCurrency = false, invertColor = false, tooltip }) => {
+    const isPositive = trend > 0;
+    const colorClass = invertColor 
+      ? (isPositive ? 'text-red-500' : 'text-emerald-500') 
+      : (isPositive ? 'text-emerald-500' : 'text-red-500');
+
+    return (
+      <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between hover:shadow-md transition group relative">
+        <div className="flex justify-between items-start mb-2">
+          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <div className="p-2 bg-slate-50 rounded-lg text-slate-600">
+            <Icon size={18} />
+          </div>
+        </div>
+        <div>
+          <h3 className="text-2xl font-bold text-slate-800">{value}{!isCurrency && typeof value === 'number' && title !== 'eNPS' ? '%' : ''}</h3>
+          <div className="flex items-center mt-2 space-x-2">
+            <span className={`flex items-center text-xs font-medium ${colorClass}`}>
+              {isPositive ? <TrendingUp size={14} className="mr-1"/> : <TrendingDown size={14} className="mr-1"/>}
+              {Math.abs(trend)}% vs Last Cycle
+            </span>
+            {target && <span className="text-xs text-slate-400">| Target: {target}</span>}
+          </div>
+        </div>
+        {/* Tooltip on hover */}
+        {tooltip && (
+          <div className="absolute top-full left-0 mt-2 w-64 p-2 bg-slate-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition pointer-events-none z-10">
+            {tooltip}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const ProgressBar = ({ label, score, colorClass = "bg-indigo-500" }) => (
+    <div className="mb-4">
+      <div className="flex justify-between text-sm mb-1">
+        <span className="font-medium text-slate-700">{label}</span>
+        <span className="font-bold text-slate-800">{score}% Favorable</span>
+      </div>
+      <div className="w-full bg-slate-100 rounded-full h-2.5">
+        <div className={`h-2.5 rounded-full ${colorClass}`} style={{ width: `${score}%` }}></div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+      {/* TOP NAVIGATION */}
+      <nav className="bg-indigo-950 text-white px-6 py-4 flex flex-col sm:flex-row justify-between items-center shadow-md">
+        <div className="flex items-center space-x-3 mb-4 sm:mb-0">
+          <div className="bg-indigo-700 p-2 rounded-lg">
+            <Briefcase size={24} className="text-indigo-100" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold tracking-tight">Enterprise People Analytics</h1>
+            <p className="text-xs text-indigo-300">Predictive Workforce Intelligence & ISO 45003 Controls</p>
+          </div>
+        </div>
+        
+        <div className="flex flex-wrap gap-3 items-center">
+          <div className="flex items-center space-x-2 text-sm bg-indigo-900 px-3 py-1.5 rounded-md border border-indigo-700 cursor-pointer hover:bg-indigo-800 transition">
+            <Clock size={16} className="text-indigo-400"/>
+            <span>Shift: <strong>{shift}</strong></span>
+            <ChevronDown size={14} className="text-indigo-400"/>
+          </div>
+          <div className="flex items-center space-x-2 text-sm bg-indigo-900 px-3 py-1.5 rounded-md border border-indigo-700 cursor-pointer hover:bg-indigo-800 transition">
+            <Filter size={16} className="text-indigo-400"/>
+            <span>Role: <strong>{role}</strong></span>
+            <ChevronDown size={14} className="text-indigo-400"/>
+          </div>
+          <div className="flex items-center space-x-2 text-sm bg-indigo-600 px-4 py-1.5 rounded-md hover:bg-indigo-500 transition cursor-pointer">
+            <Download size={16} className="text-white"/>
+            <span className="font-medium">Export Report</span>
+          </div>
+        </div>
+      </nav>
+
+      {/* MAIN DASHBOARD CONTAINER */}
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        
+        {/* ENHANCED TAB NAVIGATION - HR/EXECUTIVE FRIENDLY */}
+        <div className="flex flex-wrap gap-2 bg-slate-200/60 p-1.5 rounded-xl mb-8 border border-slate-200 w-full shadow-inner">
+          {[
+            { id: 'executive', label: 'Executive Summary', icon: LayoutDashboard },
+            { id: 'diagnostics', label: 'Key Drivers & Actions', icon: Target },
+            { id: 'nlp', label: 'Sentiment & Turnover AI', icon: MessageSquare },
+            { id: 'iso45003', label: 'Wellbeing Risks (ISO 45003)', icon: ShieldAlert },
+            { id: 'architecture', label: 'Metric Dictionary', icon: Database }
+          ].map(tab => (
+            <button 
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 text-sm font-medium rounded-lg flex items-center transition-all ${
+                activeTab === tab.id 
+                ? 'bg-white text-indigo-800 shadow-sm border border-slate-200 ring-1 ring-indigo-100' 
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-300/50'
+              }`}
+            >
+              <tab.icon size={16} className={`mr-2 ${activeTab === tab.id ? 'text-indigo-600' : 'text-slate-400'}`} />
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* -------------------------------------------------------------------------
+            TAB 1: EXECUTIVE SUMMARY
+        -------------------------------------------------------------------------- */}
+        {activeTab === 'executive' && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Organizational Health Overview</h2>
+                <p className="text-sm text-slate-500">Aggregated enterprise metrics benchmarked against Q4 targets.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+              <MetricCard title="Engagement Index" value={dashboardData.executive.engagementIndex} target="75%" trend={dashboardData.executive.engTrend} icon={Users} tooltip="Composite score measuring employee pride, advocacy, and intent to stay."/>
+              <MetricCard title="eNPS (Net Promoter)" value={`+${dashboardData.executive.enps}`} target="+30" trend={dashboardData.executive.enpsTrend} icon={HeartHandshake} tooltip="Would employees recommend this company as a great place to work?"/>
+              <MetricCard title="Safety Culture Index" value={dashboardData.executive.safetyCultureIndex} target="90%" trend={dashboardData.executive.safetyTrend} icon={ShieldAlert} tooltip="Perception of safety protocols, psychological safety, and near-miss reporting comfort."/>
+              <MetricCard title="Projected Turnover Cost" value={dashboardData.executive.attritionRiskValue} trend={dashboardData.executive.attrTrend} icon={AlertTriangle} isCurrency={true} invertColor={true} tooltip="Financial proxy calculated by identifying high-flight-risk employees multiplied by average replacement cost." />
+            </div>
+
+            <div className="mt-8">
+              <h3 className="text-lg font-bold text-slate-800 mb-4 flex items-center">
+                Business Unit Drilldown <span className="ml-2 text-xs font-normal text-indigo-700 bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-full">Role-Based Access Active</span>
+              </h3>
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="p-4 font-semibold">Business Unit / Segment</th>
+                      <th className="p-4 font-semibold">Responses (N)</th>
+                      <th className="p-4 font-semibold w-1/4">Engagement Score</th>
+                      <th className="p-4 font-semibold">Psychosocial Risk Status</th>
+                      <th className="p-4 font-semibold text-right">Predicted Turnover Risk</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.segments.map((seg, idx) => (
+                      <tr key={idx} className="border-b border-slate-100 hover:bg-slate-50">
+                        {seg.n < 5 ? (
+                          <>
+                            <td className="p-4 font-medium text-slate-700">{seg.name}</td>
+                            <td className="p-4 text-slate-500">{seg.n}</td>
+                            <td colSpan="3" className="p-4 text-slate-400 text-xs italic">
+                              <div className="flex items-center">
+                                <ShieldAlert size={14} className="mr-1"/> 
+                                Data Suppressed: n &lt; 5 (Privacy Governance Rules Active)
+                              </div>
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="p-4 font-medium text-slate-800">{seg.name}</td>
+                            <td className="p-4 text-slate-500">{seg.n}</td>
+                            <td className="p-4">
+                              <div className="flex items-center justify-between mb-1 text-xs">
+                                <span>{seg.engagement}%</span>
+                              </div>
+                              <div className="w-full bg-slate-200 rounded-full h-1.5">
+                                <div className={`h-1.5 rounded-full ${seg.engagement > 70 ? 'bg-emerald-500' : seg.engagement > 60 ? 'bg-amber-400' : 'bg-red-500'}`} style={{ width: `${seg.engagement}%` }}></div>
+                              </div>
+                            </td>
+                            <td className="p-4">
+                              <span className={`text-xs font-medium px-2.5 py-1 rounded-full border ${
+                                seg.psychosocialRisk === 'Low' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                seg.psychosocialRisk === 'Medium' ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-red-50 text-red-700 border-red-200'
+                              }`}>
+                                {seg.psychosocialRisk}
+                              </span>
+                            </td>
+                            <td className="p-4 text-right">
+                               <span className={`font-bold ${seg.flightRisk > 20 ? 'text-red-600' : 'text-slate-700'}`}>
+                                  {seg.flightRisk}%
+                               </span>
+                            </td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* -------------------------------------------------------------------------
+            TAB 2: KEY DRIVERS & ACTIONS (Formerly Shapley Diagnostics)
+        -------------------------------------------------------------------------- */}
+        {activeTab === 'diagnostics' && (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex justify-between items-start">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Strategic Driver Analysis</h2>
+                <p className="text-sm text-slate-500 mt-1 max-w-2xl">
+                  Identifies which workplace factors have the strongest mathematical impact on overall engagement. 
+                  Focus interventions on areas with <strong>High Impact</strong> but <strong>Low Favorability</strong>.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-2">
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm lg:col-span-2">
+                <h3 className="text-md font-bold text-slate-800 mb-4 flex items-center">
+                  <Target size={18} className="mr-2 text-indigo-500"/> Key Driver Quadrant (Impact vs. Score)
+                </h3>
+                
+                <div className="relative w-full h-80 bg-slate-50 border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="absolute top-1/2 left-0 w-full h-px bg-slate-300"></div>
+                  <div className="absolute top-0 left-1/2 w-px h-full bg-slate-300"></div>
+                  
+                  <div className="absolute top-2 left-2 text-xs font-bold text-red-700 bg-red-100 px-2 py-1 rounded">Primary Opportunity (Fix First)</div>
+                  <div className="absolute top-2 right-2 text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-1 rounded">Key Strengths (Maintain)</div>
+                  <div className="absolute bottom-2 left-2 text-xs font-medium text-slate-500 bg-slate-200 px-2 py-1 rounded">Monitor (Low Priority)</div>
+                  <div className="absolute bottom-2 right-2 text-xs font-medium text-slate-600 bg-slate-200 px-2 py-1 rounded">Secondary Strengths</div>
+
+                  {dashboardData.diagnostics.drivers.map((driver, i) => {
+                    const left = `${driver.score}%`;
+                    const bottom = `${driver.importance * 100}%`;
+                    return (
+                      <div key={i} className="absolute w-4 h-4 bg-indigo-600 rounded-full transform -translate-x-2 translate-y-2 shadow-md cursor-pointer hover:scale-150 transition group" style={{ left, bottom }}>
+                        <div className="hidden group-hover:block absolute bottom-5 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white text-[10px] py-1 px-2 rounded whitespace-nowrap z-10">
+                          {driver.name} | Impact Score: {(driver.importance * 10).toFixed(1)}/10
+                        </div>
+                      </div>
+                    )
+                  })}
+                  <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2 text-xs text-slate-500 font-medium">Employee Favorability Score (0-100%)</div>
+                  <div className="absolute top-1/2 -left-12 transform -translate-y-1/2 -rotate-90 text-xs text-slate-500 font-medium whitespace-nowrap">Impact on Engagement</div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="bg-red-50 border border-red-100 p-5 rounded-xl shadow-sm">
+                  <h4 className="text-sm font-bold text-red-800 mb-3 uppercase tracking-wider flex items-center">
+                    <AlertTriangle size={16} className="mr-2"/> Priority Action Areas
+                  </h4>
+                  <p className="text-xs text-red-700 mb-4 opacity-80">High influence on morale, but currently scoring poorly across the organization.</p>
+                  {dashboardData.diagnostics.drivers.filter(d => d.category === 'opportunity').map((d, i) => (
+                    <div key={i} className="mb-3 border-b border-red-100 pb-2 last:border-0 last:pb-0">
+                      <div className="flex justify-between text-xs mb-1">
+                        <span className="font-semibold text-slate-800">{d.name}</span>
+                        <span className="text-red-600 font-bold">{d.score}% Score</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-medium">Relative Influence: {(d.importance * 100).toFixed(0)}%</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* -------------------------------------------------------------------------
+            TAB 3: SENTIMENT & TURNOVER AI (Formerly Predictive & NLP)
+        -------------------------------------------------------------------------- */}
+        {activeTab === 'nlp' && (
+          <div className="space-y-6 animate-in duration-300">
+             <div className="flex justify-between items-end mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">AI Qualitative Insights & Turnover Predictors</h2>
+                <p className="text-sm text-slate-500">Automated theme extraction from open-ended comments and early-warning retention models.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* NLP THEMES CARD */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                <h3 className="text-md font-bold text-slate-800 mb-4 flex items-center">
+                  <MessageSquare size={18} className="mr-2 text-indigo-500"/> Employee Voice: AI-Extracted Themes
+                </h3>
+                <div className="space-y-4">
+                  {dashboardData.nlpThemes.map((theme, idx) => (
+                    <div key={idx} className="p-4 bg-slate-50 border border-slate-100 rounded-lg">
+                      <div className="flex justify-between items-start mb-2">
+                        <div>
+                          <span className="font-bold text-sm text-slate-800">{theme.theme}</span>
+                          <span className="text-xs text-slate-500 ml-2">({theme.volume} comments)</span>
+                        </div>
+                        <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded ${
+                          theme.sentiment === 'Negative' ? 'bg-red-100 text-red-700' :
+                          theme.sentiment === 'Positive' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {theme.sentiment} ({theme.score}%)
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-600 italic border-l-2 border-indigo-200 pl-3">
+                        "{theme.quote}"
+                      </p>
+                      <div className="mt-3 text-[10px] text-slate-400 font-mono flex items-center">
+                        <CheckCircle size={10} className="mr-1 text-emerald-500"/> Names & Contact Info Auto-Redacted for Privacy
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* ATTRITION MODEL EXPLANATION */}
+              <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+                 <h3 className="text-md font-bold text-slate-800 mb-4 flex items-center">
+                  <Brain size={18} className="mr-2 text-indigo-500"/> Turnover Risk Predictor
+                </h3>
+                <p className="text-sm text-slate-600 mb-6">
+                  The predictive flight risk score integrates <strong>Survey Sentiment Data</strong> with <strong>HRIS Operational Data</strong> to flag high-probability turnover segments before resignations occur.
+                </p>
+
+                <div className="space-y-3">
+                  <div className="flex items-center text-sm border-b border-slate-50 pb-2">
+                    <div className="w-1/3 text-slate-500">Key Factor 1:</div>
+                    <div className="w-2/3 font-medium text-slate-800">Low 'Intent to Stay' Survey Score</div>
+                  </div>
+                  <div className="flex items-center text-sm border-b border-slate-50 pb-2">
+                    <div className="w-1/3 text-slate-500">Key Factor 2:</div>
+                    <div className="w-2/3 font-medium text-slate-800">Employee Tenure &lt; 3 Years</div>
+                  </div>
+                  <div className="flex items-center text-sm border-b border-slate-50 pb-2">
+                    <div className="w-1/3 text-slate-500">Key Factor 3:</div>
+                    <div className="w-2/3 font-medium text-slate-800">Operational Profile: Night Shift Worker</div>
+                  </div>
+                  <div className="flex items-center text-sm">
+                    <div className="w-1/3 text-slate-500">Key Factor 4:</div>
+                    <div className="w-2/3 font-medium text-slate-800">Compensation below Market Average</div>
+                  </div>
+                </div>
+
+                <div className="mt-8 bg-red-50 p-5 rounded-lg border border-red-100">
+                  <h4 className="text-xs font-bold text-red-800 mb-2 uppercase tracking-wide flex items-center">
+                    <AlertTriangle size={14} className="mr-1"/> Highest Risk Cluster Identified
+                  </h4>
+                  <p className="text-sm text-red-900 font-bold">Logistics (Penang) - Night Shift Operations</p>
+                  <p className="text-xs text-red-700 mt-2 leading-relaxed">
+                    AI Predicts a <strong>35% probability of turnover</strong> in the next 6 months within this specific segment. <br/>
+                    Estimated financial exposure: <strong>MYR 650K</strong> in replacement and training costs.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* -------------------------------------------------------------------------
+            TAB 4: ISO 45003 PSYCHOSOCIAL RISK
+        -------------------------------------------------------------------------- */}
+        {activeTab === 'iso45003' && (
+          <div className="space-y-6 animate-in duration-300">
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Wellbeing & Psychosocial Risk Diagnostics</h2>
+                <p className="text-sm text-slate-500">Aligned with global ISO 45003 Occupational Health & Safety guidelines.</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="bg-white p-6 rounded-xl border border-red-100 shadow-sm col-span-1 border-t-4 border-t-red-500 flex flex-col items-center justify-center text-center">
+                <h3 className="text-lg font-bold text-slate-800 mb-1 w-full text-left">Burnout Risk Index (BRI)</h3>
+                <p className="text-xs text-slate-500 mb-8 w-full text-left">A composite measure of Workload, Fatigue, and Isolation.</p>
+                
+                <div className="relative mb-6">
+                  {/* Visual gauge simplification */}
+                  <div className="w-48 h-24 overflow-hidden relative">
+                    <div className="w-48 h-48 rounded-full border-[16px] border-slate-100 absolute top-0 left-0"></div>
+                    <div className="w-48 h-48 rounded-full border-[16px] border-red-500 absolute top-0 left-0 border-b-transparent border-r-transparent border-l-transparent transform -rotate-45"></div>
+                  </div>
+                  <div className="absolute bottom-0 w-full text-center">
+                    <span className="text-5xl font-extrabold text-red-600">{dashboardData.iso45003.burnoutIndex}</span>
+                  </div>
+                </div>
+                <span className="text-sm font-bold text-red-600 bg-red-50 px-3 py-1 rounded-full uppercase tracking-wider mt-2 border border-red-100">Critical Risk Level</span>
+              </div>
+
+              <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm col-span-2">
+                <h3 className="text-lg font-bold text-slate-800 mb-6">ISO 45003 Hazard Dimensions</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-4">
+                  <ProgressBar label="1. Manageable Workload" score={dashboardData.iso45003.workload} colorClass="bg-red-500" />
+                  <ProgressBar label="2. Protection from Fatigue" score={dashboardData.iso45003.fatigue} colorClass="bg-red-400" />
+                  <ProgressBar label="3. Social Support & Belonging" score={dashboardData.iso45003.socialSupport} colorClass="bg-emerald-500" />
+                  <ProgressBar label="4. Role Clarity & Autonomy" score={dashboardData.iso45003.roleClarity} colorClass="bg-emerald-600" />
+                  <ProgressBar label="5. Safety Voice (Speaking Up)" score={dashboardData.iso45003.safetyVoice} colorClass="bg-amber-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* -------------------------------------------------------------------------
+            TAB 5: METRIC DICTIONARY (Formerly Architecture)
+        -------------------------------------------------------------------------- */}
+        {activeTab === 'architecture' && (
+          <div className="space-y-6 animate-in duration-300">
+            <div className="flex justify-between items-end mb-4">
+              <div>
+                <h2 className="text-xl font-bold text-slate-800">Metric Governance & Data Dictionary</h2>
+                <p className="text-sm text-slate-500">Transparent definitions detailing how each metric is calculated and its primary audience.</p>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+              <div className="p-5 border-b border-slate-100 bg-slate-50">
+                <h3 className="font-bold text-slate-800 flex items-center"><Database size={16} className="mr-2 text-indigo-500"/> System Intelligence Glossary</h3>
+              </div>
+              <table className="w-full text-left text-sm">
+                <thead className="bg-white border-b border-slate-100 text-slate-500 text-xs uppercase tracking-wider">
+                  <tr>
+                    <th className="p-4 font-semibold">Metric Name</th>
+                    <th className="p-4 font-semibold">Type</th>
+                    <th className="p-4 font-semibold w-1/3">Calculation Logic / Formula</th>
+                    <th className="p-4 font-semibold">Target Audience</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {dashboardData.architecture.map((item, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                      <td className="p-4 font-bold text-slate-800">{item.metric}</td>
+                      <td className="p-4">
+                        <span className={`text-[10px] uppercase font-bold px-2 py-1 rounded-full ${
+                          item.nature === 'Descriptive' ? 'bg-blue-50 text-blue-700 border border-blue-100' :
+                          item.nature === 'Diagnostic' ? 'bg-purple-50 text-purple-700 border border-purple-100' :
+                          item.nature === 'Predictive' ? 'bg-amber-50 text-amber-700 border border-amber-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                        }`}>
+                          {item.nature}
+                        </span>
+                      </td>
+                      <td className="p-4 text-slate-600 font-mono text-xs">{item.formula}</td>
+                      <td className="p-4 text-slate-600 font-medium">{item.audience}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+      </div>
+    </div>
+  );
+}
